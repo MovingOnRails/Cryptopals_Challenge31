@@ -1,6 +1,9 @@
 #include <stdio.h>
 #include <string.h>
+
 #include <curl/curl.h>
+#include <time.h>
+
 
 #include "../../set1/Challenge2/xorHelper.c"
 
@@ -12,7 +15,16 @@ size_t silence_callback(void *ptr, size_t size, size_t nmemb, void *data) {
     return size * nmemb;
 }
 
-long executeRequest(unsigned char* HMAC){
+long long getTimeMs() {
+    struct timespec ts;
+    // CLOCK_MONOTONIC is best for elapsed time
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    
+    // Convert seconds to ms and nanoseconds to ms
+    return (long long)ts.tv_sec * 1000 + (ts.tv_nsec / 1000000);
+}
+
+long executeRequest(unsigned char* HMAC, long long *elapsedTime){
     // Build request
     unsigned char* url = malloc(96);
     if(!url){return 1;}
@@ -35,7 +47,11 @@ long executeRequest(unsigned char* HMAC){
 
         curl_easy_setopt(curlHandle, CURLOPT_WRITEFUNCTION, silence_callback);
 
+        long long start = getTimeMs();
         res = curl_easy_perform(curlHandle);
+        long long end = getTimeMs();
+
+        *elapsedTime = end - start;
 
         long responseCode = 0;
 
@@ -55,22 +71,119 @@ long executeRequest(unsigned char* HMAC){
 }
 
 
+// Test that the C code speaks to the python server and returns 200 when 
+// the signature is correct and 403 when it's not
 void test1(){
     char hexString[41] = "7af51ee0e84bc075c85833faf01619b7dc920dde";
     int rawStringLength = 20;
     unsigned char* result = malloc(rawStringLength);
     result = hexStringToRawString(hexString, result);
-    long requestStatus = executeRequest(result);
+    long long elapsedTime1 = 0;
+    long requestStatus = executeRequest(result, &elapsedTime1);
 
     char hexString2[41] = "7af51ee0e84bc075c85833faf01619b7dc920ddf";
     unsigned char* result2 = malloc(rawStringLength);
     result2 = hexStringToRawString(hexString2, result2);
-    long requestStatus2 = executeRequest(result2);
+    long long elapsedTime2 = 0;
+    long requestStatus2 = executeRequest(result2, &elapsedTime2);
+
     return;
 }
+
+// Test what are the mean times for 403 and 200 statuses
+// Found out that the mean was:
+// 1007 ms for status 200
+//   27 ms for status 403 failing on the first byte
+//   78 ms for status 403 testing first byte and fails on second byte
+void testForMeanTime403and200(){
+
+    //----------------Status 403 string: ------------------------------
+    //---------------- Only testing the first byte
+    char hexString[41] = "def51ee0e84bc075c85833faf01619b7dc920dde";
+    int rawStringLength = 20;
+    unsigned char* result = malloc(rawStringLength);
+    result = hexStringToRawString(hexString, result);
+
+    long long elapsed403Times[5];
+    for(int i=0;i<5;i++){
+        executeRequest(result, &elapsed403Times[i]);
+    }
+
+    double elapsed403MilisecondsMean = 0;
+
+    for(int i=0;i<5;i++){
+        elapsed403MilisecondsMean+=(double) elapsed403Times[i];
+    }
+    elapsed403MilisecondsMean = elapsed403MilisecondsMean/(double)5;
+
+    //---------------- Testing the first and second bytes
+    char hexString3[41] = "7ade1ee0e84bc075c85833faf01619b7dc920dde";
+    unsigned char* result3 = malloc(rawStringLength);
+    result3 = hexStringToRawString(hexString3, result3);
+
+    long long elapsed403SecondByteTimes[5];
+    for(int i=0;i<5;i++){
+        executeRequest(result3, &elapsed403SecondByteTimes[i]);
+    }
+
+    double elapsed403SecondByteMilisecondsMean = 0;
+
+    for(int i=0;i<5;i++){
+        elapsed403SecondByteMilisecondsMean+=(double) elapsed403SecondByteTimes[i];
+    }
+    elapsed403SecondByteMilisecondsMean = elapsed403SecondByteMilisecondsMean/(double)5;
+
+    //----------------Status 200 string: ------------------------------
+
+    char hexString2[41] = "7af51ee0e84bc075c85833faf01619b7dc920dde";
+    int rawStringLength2 = 20;
+    unsigned char* result2 = malloc(rawStringLength2);
+    result2 = hexStringToRawString(hexString2, result2);
+    
+    long long elapsed200Times[5];
+    for(int i=0;i<5;i++){
+        executeRequest(result2, &elapsed200Times[i]);
+    }
+
+    double elapsed200MilisecondsMean = 0;
+
+    for(int i=0;i<5;i++){
+        elapsed200MilisecondsMean+=(double) elapsed200Times[i];
+    }
+    elapsed200MilisecondsMean = elapsed200MilisecondsMean/(double)5;
+    return;
+}
+
+// signature:
+// 0x7a f5 1e e0 e8 4b c0 75 c8 58 33 fa f0 16 19 b7 dc 92 0d de
+
+int SHA1_DIGEST_SIZE = 20;
+unsigned char* break_HMACSHA1_with_side_channel(){
+
+    unsigned char* craftedMAC = calloc(SHA1_DIGEST_SIZE, 1);
+    for(int i=0;i<SHA1_DIGEST_SIZE;i++){
+        for(unsigned char c=0;c<256;c++){
+            craftedMAC[i] = c;
+            //printf("i: %i | c: %02x\n", i, c);
+            long long elapsedTime = 0;
+            long responseStatus = executeRequest(craftedMAC, &elapsedTime);
+            if(responseStatus == 200){
+                return craftedMAC;
+            }
+            if(elapsedTime >= (i+1) * 50 + 25){
+                printf("found byte: %02x\n", c);
+                break;
+            }
+        }
+    }
+    return NULL;
+}
+
 int main(){
 
-    // test1();
+    //test1();
+    //testForMeanTime403and200();
+    unsigned char* brokenMAC = break_HMACSHA1_with_side_channel();
 
     return 0;
 }

@@ -1,9 +1,18 @@
+import time
 import hmac
 import hashlib
 from flask import Flask, request
 
 # signature
 # 7af51ee0e84bc075c85833faf01619b7dc920dde
+
+def insecure_compare(hash, signature):
+    for i in range(len(hash)):
+        time.sleep(0.025)
+        if hash[i] != signature[i]:
+            return False
+    return True
+        
 
 def compute_file_hmac(file_path, key):
     # Ensure the key is in bytes
@@ -37,7 +46,7 @@ def test_endpoint():
 
     filehash = compute_file_hmac('./'+filename, "THISISATESTKEY!!!!!!")
 
-    if filehash == signature:
+    if insecure_compare(filehash, signature):
         return f'filehash and signature are identical', 200
     else:
         return f'filehash is different from signature', 403
