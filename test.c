@@ -54,8 +54,8 @@ long executeRequest(unsigned char* HMAC){
     }
 }
 
-int main(){
 
+void test1(){
     char hexString[41] = "7af51ee0e84bc075c85833faf01619b7dc920dde";
     int rawStringLength = 20;
     unsigned char* result = malloc(rawStringLength);
@@ -66,6 +66,11 @@ int main(){
     unsigned char* result2 = malloc(rawStringLength);
     result2 = hexStringToRawString(hexString2, result2);
     long requestStatus2 = executeRequest(result2);
+    return;
+}
+int main(){
+
+    // test1();
 
     return 0;
 }
