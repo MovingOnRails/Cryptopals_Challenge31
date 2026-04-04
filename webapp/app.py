@@ -1,4 +1,29 @@
+import hmac
+import hashlib
 from flask import Flask, request
+
+# signature
+# 7af51ee0e84bc075c85833faf01619b7dc920dde
+
+def compute_file_hmac(file_path, key):
+    # Ensure the key is in bytes
+    if isinstance(key, str):
+        key = key.encode('utf-8')
+
+    # Initialize the HMAC object with the key and SHA1 algorithm
+    h = hmac.new(key, digestmod=hashlib.sha1)
+
+    try:
+        with open(file_path, 'rb') as f:
+            # Read the file in 64KB chunks
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+    except FileNotFoundError:
+        return "File not found."
+
+    # Return the hexadecimal representation of the HMAC
+    return h.hexdigest()
+
 
 app = Flask(__name__)
 
@@ -6,16 +31,19 @@ app = Flask(__name__)
 def test_endpoint():
     filename = request.args.get('file')
     signature = request.args.get('signature')
-    test = request.args.get('test')
 
-    print(test)
-    if test == None:
-        print("test is None")
+    if filename == None or signature == None:
+        return f'Missing file or signature parameters', 400
 
-    if filename != None:
-        return f'Success! {filename}', 200
+    filehash = compute_file_hmac('./'+filename, "THISISATESTKEY!!!!!!")
+
+    if filehash == signature:
+        return f'filehash and signature are identical', 200
     else:
-        return f'Success!'
+        return f'filehash is different from signature', 403
+
+
+
 
 if __name__ == '__main__':
     app.run(port=9000)
