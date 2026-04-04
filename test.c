@@ -186,7 +186,7 @@ int main(){
     unsigned char* brokenMAC = break_HMACSHA1_with_side_channel();
 
     for(int i=0;i<20;i++){
-        printf("%20x",brokenMAC[i]);
+        printf("%02x",brokenMAC[i]);
     }
     printf("\n");
 
