@@ -185,5 +185,10 @@ int main(){
     //testForMeanTime403and200();
     unsigned char* brokenMAC = break_HMACSHA1_with_side_channel();
 
+    for(int i=0;i<20;i++){
+        printf("%20x",brokenMAC[i]);
+    }
+    printf("\n");
+
     return 0;
 }
