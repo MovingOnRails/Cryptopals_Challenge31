@@ -62,5 +62,10 @@ int main(){
     result = hexStringToRawString(hexString, result);
     long requestStatus = executeRequest(result);
 
+    char hexString2[41] = "7af51ee0e84bc075c85833faf01619b7dc920ddf";
+    unsigned char* result2 = malloc(rawStringLength);
+    result2 = hexStringToRawString(hexString2, result2);
+    long requestStatus2 = executeRequest(result2);
+
     return 0;
 }
